@@ -1,0 +1,1541 @@
+<!doctype html>
+<html lang="zh-CN">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>视频码率对比分析工具</title>
+        <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+        <style>
+            * {
+                margin: 0;
+                padding: 0;
+                box-sizing: border-box;
+                font-family: "Segoe UI", "Microsoft YaHei", sans-serif;
+            }
+
+            body {
+                background-color: #f5f7fa;
+                color: #333;
+                line-height: 1.6;
+                padding: 20px;
+                max-width: 3840px;
+                margin: 0 auto;
+                height: 100vh;
+                display: flex;
+                flex-direction: column;
+            }
+
+            h1 {
+                color: #2c3e50;
+                margin-bottom: 8px;
+                font-weight: 600;
+                font-size: 2rem;
+                text-align: center;
+            }
+
+            .description {
+                color: #666;
+                max-width: 800px;
+                margin: 0 auto 20px;
+                font-size: 0.95rem;
+                text-align: center;
+            }
+
+            .main-container {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 20px;
+                flex: 1;
+                min-height: 0;
+            }
+
+            .control-panel {
+                flex: 0 0 380px;
+                background: white;
+                border-radius: 10px;
+                padding: 20px;
+                box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+                overflow-y: auto;
+                max-height: calc(100vh - 100px);
+            }
+
+            .chart-container {
+                flex: 1;
+                min-width: 600px;
+                background: white;
+                border-radius: 10px;
+                padding: 30px;
+                box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+                display: flex;
+                flex-direction: column;
+                min-height: 0;
+            }
+
+            .section-title {
+                font-size: 1.1rem;
+                color: #2c3e50;
+                margin-bottom: 15px;
+                padding-bottom: 6px;
+                border-bottom: 2px solid #3498db;
+                display: flex;
+                align-items: center;
+                gap: 6px;
+            }
+
+            .file-upload-area {
+                margin-bottom: 20px;
+            }
+
+            .file-input {
+                display: none;
+            }
+
+            .upload-btn {
+                display: inline-block;
+                background-color: #3498db;
+                color: white;
+                padding: 10px 20px;
+                border-radius: 6px;
+                cursor: pointer;
+                font-weight: 500;
+                font-size: 0.95rem;
+                transition: background-color 0.2s;
+                width: 100%;
+                text-align: center;
+                border: none;
+                outline: none;
+            }
+
+            .upload-btn:hover {
+                background-color: #2980b9;
+            }
+
+            .file-list {
+                margin-top: 10px;
+                max-height: 200px;
+                overflow-y: auto;
+            }
+
+            .file-item {
+                display: flex;
+                align-items: center;
+                padding: 8px 12px;
+                background-color: #f8f9fa;
+                border-radius: 6px;
+                margin-bottom: 8px;
+                border-left: 4px solid #3498db;
+                font-size: 0.9rem;
+            }
+
+            .file-color {
+                width: 16px;
+                height: 16px;
+                border-radius: 3px;
+                margin-right: 10px;
+                flex-shrink: 0;
+            }
+
+            .file-name {
+                flex-grow: 1;
+                font-weight: 500;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+                font-size: 0.9rem;
+            }
+
+            .file-info {
+                color: #7f8c8d;
+                font-size: 0.8rem;
+                margin-left: 8px;
+                white-space: nowrap;
+            }
+
+            .remove-btn {
+                color: #e74c3c;
+                background: none;
+                border: none;
+                cursor: pointer;
+                font-size: 1.1rem;
+                padding: 0 4px;
+                margin-left: 8px;
+                flex-shrink: 0;
+            }
+
+            .mode-selector {
+                display: flex;
+                border-radius: 8px;
+                overflow: hidden;
+                margin-bottom: 20px;
+                box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+            }
+
+            .mode-btn {
+                flex: 1;
+                padding: 12px;
+                text-align: center;
+                background-color: #ecf0f1;
+                border: none;
+                cursor: pointer;
+                font-weight: 500;
+                font-size: 0.9rem;
+                transition: all 0.2s;
+            }
+
+            .mode-btn.active {
+                background-color: #3498db;
+                color: white;
+            }
+
+            .mode-btn:first-child {
+                border-right: 1px solid #d5dbdb;
+            }
+
+            .mode-description {
+                background-color: #f8f9fa;
+                padding: 12px;
+                border-radius: 6px;
+                margin-bottom: 20px;
+                font-size: 0.85rem;
+                color: #555;
+                line-height: 1.4;
+            }
+
+            .axis-controls {
+                margin-bottom: 20px;
+            }
+
+            .axis-control-group {
+                margin-bottom: 15px;
+            }
+
+            .axis-control-title {
+                font-size: 0.9rem;
+                color: #2c3e50;
+                margin-bottom: 8px;
+                font-weight: 500;
+            }
+
+            .axis-inputs {
+                display: flex;
+                gap: 10px;
+                margin-bottom: 10px;
+                align-items: center;
+                flex-wrap: wrap;
+            }
+
+            .axis-input {
+                width: 150px;
+                padding: 8px 12px;
+                border: 1px solid #ddd;
+                border-radius: 4px;
+                font-size: 0.9rem;
+            }
+
+            .axis-btn {
+                background-color: #3498db;
+                color: white;
+                border: none;
+                padding: 8px 16px;
+                border-radius: 4px;
+                cursor: pointer;
+                font-size: 0.85rem;
+                transition: background-color 0.2s;
+            }
+
+            .axis-btn:hover {
+                background-color: #2980b9;
+            }
+
+            .chart-wrapper {
+                position: relative;
+                flex: 1;
+                min-height: 0;
+                width: 100%;
+            }
+
+            .legend {
+                display: none;
+            }
+
+            .stats-panel {
+                display: grid;
+                grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+                gap: 15px;
+                margin-top: 20px;
+            }
+
+            .stat-card {
+                background-color: #f8f9fa;
+                padding: 15px;
+                border-radius: 8px;
+                border-left: 4px solid;
+                position: relative;
+                min-height: 100px;
+            }
+
+            .stat-legend {
+                display: flex;
+                align-items: center;
+                margin-bottom: 8px;
+            }
+
+            .legend-color {
+                width: 14px;
+                height: 14px;
+                border-radius: 3px;
+                margin-right: 8px;
+            }
+
+            .stat-title {
+                font-size: 0.85rem;
+                color: #7f8c8d;
+                margin-bottom: 4px;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
+
+            .stat-value {
+                font-size: 1.2rem;
+                font-weight: 600;
+                color: #2c3e50;
+                margin-bottom: 5px;
+            }
+
+            .stat-subvalue {
+                font-size: 0.9rem;
+                color: #7f8c8d;
+                margin-top: 5px;
+            }
+
+            .no-data {
+                text-align: center;
+                padding: 40px 20px;
+                color: #95a5a6;
+            }
+
+            .no-data-icon {
+                font-size: 2.5rem;
+                margin-bottom: 10px;
+                color: #bdc3c7;
+            }
+
+            .chart-controls {
+                margin-bottom: 20px;
+                display: flex;
+                gap: 15px;
+                flex-wrap: wrap;
+                align-items: center;
+            }
+
+            @media (max-width: 1920px) {
+                .control-panel {
+                    flex: 0 0 350px;
+                }
+
+                .chart-container {
+                    padding: 20px;
+                }
+            }
+
+            @media (max-width: 1600px) {
+                .control-panel {
+                    flex: 0 0 320px;
+                }
+            }
+
+            @media (max-width: 1400px) {
+                .main-container {
+                    flex-direction: column;
+                    height: auto;
+                }
+
+                .control-panel {
+                    flex: none;
+                    width: 100%;
+                    max-height: none;
+                }
+
+                .chart-container {
+                    min-width: 100%;
+                }
+
+                .chart-wrapper {
+                    height: 500px;
+                }
+            }
+
+            @media (max-width: 768px) {
+                body {
+                    padding: 10px;
+                }
+
+                .chart-container {
+                    padding: 15px;
+                }
+
+                .chart-wrapper {
+                    height: 400px;
+                }
+
+                .stats-panel {
+                    grid-template-columns: 1fr;
+                }
+            }
+        </style>
+    </head>
+    <body>
+        <main class="main-container">
+            <section class="control-panel">
+                <h2 class="section-title">📁 文件管理</h2>
+
+                <div class="file-upload-area">
+                    <input
+                        type="file"
+                        id="fileInput"
+                        class="file-input"
+                        multiple
+                        accept=".json"
+                    />
+                    <button
+                        class="upload-btn"
+                        onclick="document.getElementById('fileInput').click()"
+                    >
+                        选择JSON文件
+                    </button>
+                </div>
+
+                <div class="file-list" id="fileList">
+                    <div class="no-data" id="noFilesMessage">
+                        <div class="no-data-icon">📄</div>
+                        <p>尚未选择任何文件</p>
+                    </div>
+                </div>
+
+                <h2 class="section-title" style="margin-top: 20px">
+                    ⚙️ 显示模式
+                </h2>
+
+                <div class="mode-selector">
+                    <button class="mode-btn active" id="gopModeBtn">
+                        按GOP显示
+                    </button>
+                    <button class="mode-btn" id="secondModeBtn">
+                        按秒显示
+                    </button>
+                </div>
+
+                <div class="mode-description" id="modeDescription">
+                    <strong>按GOP显示：</strong
+                    >以每个I帧为起点分组(GOP)，计算每个GOP的平均码率。每个GOP在时间轴上显示为两点（起始和结束），两点码率相同，按时间顺序连接。
+                </div>
+
+                <div class="axis-controls">
+                    <div class="axis-control-group">
+                        <div class="axis-control-title">X轴范围设置</div>
+                        <div class="axis-inputs">
+                            <input
+                                type="number"
+                                id="xAxisStart"
+                                class="axis-input"
+                                placeholder="起始时间(秒)"
+                                min="0"
+                                step="0.1"
+                            />
+                            <span>至</span>
+                            <input
+                                type="number"
+                                id="xAxisEnd"
+                                class="axis-input"
+                                placeholder="结束时间(秒)"
+                                min="0"
+                                step="0.1"
+                            />
+                            <button class="axis-btn" id="applyXAxisBtn">
+                                应用
+                            </button>
+                            <button
+                                class="axis-btn"
+                                id="resetXAxisBtn"
+                                style="background-color: #95a5a6"
+                            >
+                                重置
+                            </button>
+                        </div>
+                        <div
+                            id="xAxisInfo"
+                            style="
+                                font-size: 0.8rem;
+                                color: #7f8c8d;
+                                margin-top: 5px;
+                            "
+                        >
+                            当前范围：全部数据
+                        </div>
+                    </div>
+
+                    <div class="axis-control-group">
+                        <div class="axis-control-title">Y轴范围设置</div>
+                        <div class="axis-inputs">
+                            <input
+                                type="number"
+                                id="yAxisMin"
+                                class="axis-input"
+                                placeholder="最小值 (bps)"
+                            />
+                            <span>至</span>
+                            <input
+                                type="number"
+                                id="yAxisMax"
+                                class="axis-input"
+                                placeholder="最大值 (bps)"
+                            />
+                            <button class="axis-btn" id="applyYAxisBtn">
+                                应用
+                            </button>
+                            <button
+                                class="axis-btn"
+                                id="resetYAxisBtn"
+                                style="background-color: #95a5a6"
+                            >
+                                重置
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="stats-panel" id="statsPanel">
+                    <!-- 统计信息将动态生成 -->
+                </div>
+            </section>
+
+            <section class="chart-container">
+                <h2 class="section-title">📈 码率对比图表</h2>
+
+                <div class="chart-wrapper">
+                    <canvas id="rateChart"></canvas>
+                </div>
+
+                <div class="no-data" id="noDataMessage">
+                    <div class="no-data-icon">📊</div>
+                    <p>请上传JSON文件以生成码率对比图表</p>
+                </div>
+            </section>
+        </main>
+
+        <script>
+            // 预定义对比度高的颜色
+            const CHART_COLORS = [
+                "#1F77B4", // 蓝
+                "#FF7F0E", // 橙
+                "#2CA02C", // 绿
+                "#D62728", // 红
+                "#9467BD", // 紫
+                "#8C564B", // 棕
+                "#E377C2", // 粉
+                "#7F7F7F", // 灰
+                "#BCBD22", // 橄榄绿
+                "#17BECF", // 青色
+            ];
+
+            // 全局变量
+            let uploadedFiles = [];
+            let currentMode = "gop"; // 'gop' 或 'second'
+            let chart = null;
+            let yAxisMin = null;
+            let yAxisMax = null;
+            let xAxisStart = null;
+            let xAxisEnd = null;
+
+            // DOM元素
+            const fileInput = document.getElementById("fileInput");
+            const fileList = document.getElementById("fileList");
+            const noFilesMessage = document.getElementById("noFilesMessage");
+            const gopModeBtn = document.getElementById("gopModeBtn");
+            const secondModeBtn = document.getElementById("secondModeBtn");
+            const modeDescription = document.getElementById("modeDescription");
+            const rateChart = document.getElementById("rateChart");
+            const noDataMessage = document.getElementById("noDataMessage");
+            const statsPanel = document.getElementById("statsPanel");
+            const yAxisMinInput = document.getElementById("yAxisMin");
+            const yAxisMaxInput = document.getElementById("yAxisMax");
+            const applyYAxisBtn = document.getElementById("applyYAxisBtn");
+            const resetYAxisBtn = document.getElementById("resetYAxisBtn");
+            const xAxisStartInput = document.getElementById("xAxisStart");
+            const xAxisEndInput = document.getElementById("xAxisEnd");
+            const applyXAxisBtn = document.getElementById("applyXAxisBtn");
+            const resetXAxisBtn = document.getElementById("resetXAxisBtn");
+            const xAxisInfo = document.getElementById("xAxisInfo");
+
+            // 文件上传处理
+            fileInput.addEventListener("change", handleFileUpload);
+
+            // 显示模式切换
+            gopModeBtn.addEventListener("click", () => switchMode("gop"));
+            secondModeBtn.addEventListener("click", () => switchMode("second"));
+
+            // 轴范围控制
+            applyYAxisBtn.addEventListener("click", applyYAxisRange);
+            resetYAxisBtn.addEventListener("click", resetYAxisRange);
+            applyXAxisBtn.addEventListener("click", applyXAxisRange);
+            resetXAxisBtn.addEventListener("click", resetXAxisRange);
+
+            // 处理文件上传
+            function handleFileUpload(event) {
+                const files = Array.from(event.target.files);
+
+                files.forEach((file, index) => {
+                    const reader = new FileReader();
+
+                    reader.onload = function (e) {
+                        try {
+                            const fileData = JSON.parse(e.target.result);
+                            const fileName = file.name.replace(".json", "");
+
+                            // 为文件分配颜色
+                            const colorIndex =
+                                uploadedFiles.length % CHART_COLORS.length;
+                            const color = CHART_COLORS[colorIndex];
+
+                            // 解析文件数据
+                            const parsedData = parseFileData(
+                                fileData,
+                                fileName,
+                                color,
+                            );
+
+                            // 添加到上传文件列表
+                            uploadedFiles.push({
+                                name: fileName,
+                                fullName: file.name,
+                                color: color,
+                                data: parsedData,
+                            });
+
+                            // 更新UI
+                            updateFileList();
+                            updateChart();
+                            updateStats();
+                        } catch (error) {
+                            console.error(
+                                `解析文件 ${file.name} 时出错:`,
+                                error,
+                            );
+                            alert(
+                                `文件 ${file.name} 格式错误，请确保是有效的ffprobe JSON文件`,
+                            );
+                        }
+                    };
+
+                    reader.readAsText(file);
+                });
+
+                // 重置文件输入，允许重复上传相同文件
+                fileInput.value = "";
+            }
+
+            // 解析JSON文件数据
+            function parseFileData(fileData, fileName, color) {
+                const frames = fileData.frames || [];
+
+                // 提取关键信息
+                const frameData = frames.map((frame) => {
+                    return {
+                        ptsTime: parseFloat(frame.pts_time),
+                        pktSize: parseInt(frame.pkt_size),
+                        pictType: frame.pict_type,
+                        isKeyFrame: frame.key_frame === 1,
+                    };
+                });
+
+                // 按GOP分组（改进版）
+                const gopGroups = groupByGOP(frameData);
+
+                // 按秒计算码率
+                const secondGroups = groupBySecond(frameData);
+
+                return {
+                    fileName: fileName,
+                    color: color,
+                    frameData: frameData,
+                    gopGroups: gopGroups,
+                    secondGroups: secondGroups,
+                };
+            }
+
+            // 按GOP分组（改进版）
+            function groupByGOP(frameData) {
+                const gops = [];
+                let currentGOP = [];
+                let gopStartTime = 0;
+                let gopIndex = 0;
+                let lastKeyFrameIndex = -1;
+
+                for (let i = 0; i < frameData.length; i++) {
+                    const frame = frameData[i];
+
+                    // 如果是关键帧（key_frame=1）
+                    if (frame.isKeyFrame) {
+                        // 如果当前GOP不为空，则结束当前GOP
+                        if (currentGOP.length > 0) {
+                            // 当前GOP的结束时间 = 当前关键帧的前一帧的pts_time
+                            let gopEndTime;
+                            if (i > 0) {
+                                gopEndTime = frameData[i - 1].ptsTime;
+                            } else {
+                                gopEndTime = frame.ptsTime; // 第一帧是关键帧的情况
+                            }
+
+                            gops.push({
+                                index: gopIndex++,
+                                frames: [...currentGOP],
+                                startTime: gopStartTime,
+                                endTime: gopEndTime,
+                                duration: gopEndTime - gopStartTime,
+                            });
+
+                            // 开始新的GOP（从当前关键帧开始）
+                            currentGOP = [frame];
+                            gopStartTime = frame.ptsTime;
+                            lastKeyFrameIndex = i;
+                        } else {
+                            // 第一个GOP
+                            currentGOP.push(frame);
+                            gopStartTime = frame.ptsTime;
+                            lastKeyFrameIndex = i;
+                        }
+                    } else {
+                        currentGOP.push(frame);
+                    }
+                }
+
+                // 处理最后一个GOP
+                if (currentGOP.length > 0) {
+                    const lastFrame = frameData[frameData.length - 1];
+                    gops.push({
+                        index: gopIndex,
+                        frames: [...currentGOP],
+                        startTime: gopStartTime,
+                        endTime: lastFrame.ptsTime,
+                        duration: lastFrame.ptsTime - gopStartTime,
+                    });
+                }
+
+                return gops;
+            }
+
+            // 按秒分组
+            function groupBySecond(frameData) {
+                const seconds = {};
+
+                frameData.forEach((frame) => {
+                    const second = Math.floor(frame.ptsTime);
+
+                    if (!seconds[second]) {
+                        seconds[second] = {
+                            index: second,
+                            totalSize: 0,
+                            frameCount: 0,
+                            startTime: second,
+                            endTime: second + 1,
+                        };
+                    }
+
+                    seconds[second].totalSize += frame.pktSize;
+                    seconds[second].frameCount++;
+                });
+
+                // 转换为数组并排序
+                const secondArray = Object.values(seconds);
+                secondArray.sort((a, b) => a.index - b.index);
+                return secondArray;
+            }
+
+            // 更新文件列表显示
+            function updateFileList() {
+                if (uploadedFiles.length === 0) {
+                    noFilesMessage.style.display = "block";
+                    fileList.innerHTML = "";
+                    fileList.appendChild(noFilesMessage);
+                    return;
+                }
+
+                noFilesMessage.style.display = "none";
+
+                let fileListHTML = "";
+
+                uploadedFiles.forEach((file, index) => {
+                    const frameCount = file.data.frameData.length;
+                    const duration =
+                        file.data.frameData[frameCount - 1].ptsTime;
+                    const gopCount = file.data.gopGroups.length;
+
+                    fileListHTML += `
+                    <div class="file-item" data-index="${index}">
+                        <div class="file-color" style="background-color: ${file.color};"></div>
+                        <div class="file-name">${file.fullName}</div>
+                        <div class="file-info">${frameCount}帧 | ${gopCount} GOP | ${duration.toFixed(2)}秒</div>
+                        <button class="remove-btn" onclick="removeFile(${index})">×</button>
+                    </div>
+                `;
+                });
+
+                fileList.innerHTML = fileListHTML;
+            }
+
+            // 移除文件
+            function removeFile(index) {
+                uploadedFiles.splice(index, 1);
+                updateFileList();
+
+                if (uploadedFiles.length === 0) {
+                    noDataMessage.style.display = "block";
+                    statsPanel.innerHTML = "";
+
+                    if (chart) {
+                        chart.destroy();
+                        chart = null;
+                    }
+
+                    // 重置X轴信息
+                    xAxisInfo.textContent = "当前范围：全部数据";
+                } else {
+                    updateChart();
+                    updateStats();
+                }
+            }
+
+            // 切换显示模式
+            function switchMode(mode) {
+                if (currentMode === mode) return;
+
+                currentMode = mode;
+
+                // 更新按钮状态
+                gopModeBtn.classList.toggle("active", mode === "gop");
+                secondModeBtn.classList.toggle("active", mode === "second");
+
+                // 更新模式描述
+                if (mode === "gop") {
+                    modeDescription.innerHTML = `<strong>按GOP显示：</strong>以每个I帧为起点分组(GOP)，计算每个GOP的平均码率。每个GOP在时间轴上显示为两点（起始和结束），两点码率相同，按时间顺序连接。`;
+                    xAxisStartInput.placeholder = "起始时间(秒)";
+                    xAxisEndInput.placeholder = "结束时间(秒)";
+                } else {
+                    modeDescription.innerHTML = `<strong>按秒显示：</strong>计算每秒内所有帧的总码率，适合观察码率随时间变化趋势。`;
+                    xAxisStartInput.placeholder = "起始时间(秒)";
+                    xAxisEndInput.placeholder = "结束时间(秒)";
+                }
+
+                // 重置X轴范围
+                resetXAxisRange();
+
+                // 更新图表
+                updateChart();
+                updateStats();
+            }
+
+            // 应用Y轴范围
+            function applyYAxisRange() {
+                const min = yAxisMinInput.value
+                    ? parseFloat(yAxisMinInput.value)
+                    : null;
+                const max = yAxisMaxInput.value
+                    ? parseFloat(yAxisMaxInput.value)
+                    : null;
+
+                yAxisMin = min;
+                yAxisMax = max;
+
+                updateChart();
+            }
+
+            // 重置Y轴范围
+            function resetYAxisRange() {
+                yAxisMin = null;
+                yAxisMax = null;
+                yAxisMinInput.value = "";
+                yAxisMaxInput.value = "";
+
+                updateChart();
+            }
+
+            // 应用X轴范围
+            function applyXAxisRange() {
+                let start = xAxisStartInput.value
+                    ? parseFloat(xAxisStartInput.value)
+                    : null;
+                let end = xAxisEndInput.value
+                    ? parseFloat(xAxisEndInput.value)
+                    : null;
+
+                if (start !== null && end !== null && start > end) {
+                    alert("起始值不能大于结束值");
+                    return;
+                }
+
+                xAxisStart = start;
+                xAxisEnd = end;
+
+                // 更新X轴范围信息
+                if (start === null && end === null) {
+                    xAxisInfo.textContent = "当前范围：全部数据";
+                } else {
+                    const startLabel =
+                        start !== null ? start.toFixed(2) + "秒" : "开始";
+                    const endLabel =
+                        end !== null ? end.toFixed(2) + "秒" : "结束";
+                    xAxisInfo.textContent = `当前范围：${startLabel} - ${endLabel}`;
+                }
+
+                updateChart();
+                updateStats();
+            }
+
+            // 重置X轴范围
+            function resetXAxisRange() {
+                xAxisStart = null;
+                xAxisEnd = null;
+                xAxisStartInput.value = "";
+                xAxisEndInput.value = "";
+                xAxisInfo.textContent = "当前范围：全部数据";
+
+                updateChart();
+                updateStats();
+            }
+
+            // 获取当前显示的数据点（按时间顺序）
+            function getDisplayDataPoints(fileData) {
+                if (currentMode === "gop") {
+                    // 按GOP模式：每个GOP生成两个数据点（起始和结束）
+                    const gopGroups = fileData.gopGroups;
+                    const dataPoints = [];
+
+                    gopGroups.forEach((gop) => {
+                        // 计算GOP的平均码率
+                        const totalBytes = gop.frames.reduce(
+                            (sum, frame) => sum + frame.pktSize,
+                            0,
+                        );
+                        const bitrate =
+                            gop.duration > 0
+                                ? (totalBytes * 8) / gop.duration
+                                : 0;
+
+                        // 添加起始点
+                        dataPoints.push({
+                            x: gop.startTime,
+                            y: bitrate,
+                            gopIndex: gop.index,
+                            type: "start",
+                        });
+
+                        // 添加结束点
+                        dataPoints.push({
+                            x: gop.endTime,
+                            y: bitrate,
+                            gopIndex: gop.index,
+                            type: "end",
+                        });
+                    });
+
+                    // 按时间排序
+                    dataPoints.sort((a, b) => a.x - b.x);
+
+                    // 应用X轴范围过滤
+                    let filteredPoints = dataPoints;
+                    if (xAxisStart !== null || xAxisEnd !== null) {
+                        filteredPoints = dataPoints.filter((point) => {
+                            const time = point.x;
+                            const startValid =
+                                xAxisStart === null || time >= xAxisStart;
+                            const endValid =
+                                xAxisEnd === null || time <= xAxisEnd;
+                            return startValid && endValid;
+                        });
+                    }
+
+                    return filteredPoints;
+                } else {
+                    // 按秒模式
+                    let groups = fileData.secondGroups;
+
+                    // 应用X轴范围过滤
+                    if (xAxisStart !== null || xAxisEnd !== null) {
+                        groups = groups.filter((second) => {
+                            const secondTime = second.index;
+                            const startValid =
+                                xAxisStart === null || secondTime >= xAxisStart;
+                            const endValid =
+                                xAxisEnd === null || secondTime <= xAxisEnd;
+                            return startValid && endValid;
+                        });
+                    }
+
+                    // 转换为数据点
+                    const dataPoints = groups.map((second) => ({
+                        x: second.index,
+                        y: second.totalSize * 8, // 每秒总码率
+                        second: second.index,
+                    }));
+
+                    return dataPoints;
+                }
+            }
+
+            // 计算指定范围内的平均码率
+            function calculateAverageBitrateInRange(fileData) {
+                const dataPoints = getDisplayDataPoints(fileData);
+
+                if (dataPoints.length === 0) return 0;
+
+                if (currentMode === "gop") {
+                    // 对于GOP模式，我们需要计算加权平均码率
+                    const gopGroups = fileData.gopGroups;
+                    let totalBytes = 0;
+                    let totalDuration = 0;
+
+                    gopGroups.forEach((gop) => {
+                        // 检查GOP是否在显示范围内
+                        const gopInRange =
+                            (xAxisStart === null ||
+                                gop.endTime >= xAxisStart) &&
+                            (xAxisEnd === null || gop.startTime <= xAxisEnd);
+
+                        if (gopInRange) {
+                            // 计算GOP在显示范围内的部分
+                            let startTime = gop.startTime;
+                            let endTime = gop.endTime;
+
+                            if (xAxisStart !== null && startTime < xAxisStart) {
+                                startTime = xAxisStart;
+                            }
+                            if (xAxisEnd !== null && endTime > xAxisEnd) {
+                                endTime = xAxisEnd;
+                            }
+
+                            const duration = Math.max(0, endTime - startTime);
+                            if (duration > 0) {
+                                const totalBytesInGop = gop.frames.reduce(
+                                    (sum, frame) => sum + frame.pktSize,
+                                    0,
+                                );
+                                const gopDuration = gop.duration;
+                                const bytesInRange =
+                                    totalBytesInGop * (duration / gopDuration);
+
+                                totalBytes += bytesInRange;
+                                totalDuration += duration;
+                            }
+                        }
+                    });
+
+                    return totalDuration > 0
+                        ? (totalBytes * 8) / totalDuration
+                        : 0;
+                } else {
+                    // 按秒模式
+                    const groups = fileData.secondGroups;
+                    let totalBytes = 0;
+                    let totalDuration = 0;
+
+                    groups.forEach((second) => {
+                        const secondInRange =
+                            (xAxisStart === null ||
+                                second.index >= xAxisStart) &&
+                            (xAxisEnd === null || second.index <= xAxisEnd);
+
+                        if (secondInRange) {
+                            totalBytes += second.totalSize;
+                            totalDuration += 1;
+                        }
+                    });
+
+                    return totalDuration > 0
+                        ? (totalBytes * 8) / totalDuration
+                        : 0;
+                }
+            }
+
+            // 更新图表
+            function updateChart() {
+                if (uploadedFiles.length === 0) {
+                    noDataMessage.style.display = "block";
+                    if (chart) {
+                        chart.destroy();
+                        chart = null;
+                    }
+                    return;
+                }
+
+                noDataMessage.style.display = "none";
+
+                // 准备图表数据
+                const datasets = [];
+
+                // 创建数据集
+                uploadedFiles.forEach((file) => {
+                    const dataPoints = getDisplayDataPoints(file.data);
+
+                    if (dataPoints.length === 0) {
+                        // 如果没有数据显示，添加一个空数据集
+                        datasets.push({
+                            label: file.name,
+                            data: [],
+                            borderColor: file.color,
+                            backgroundColor: `${file.color}20`,
+                            borderWidth: 2,
+                            fill: false,
+                            tension: 0,
+                            pointRadius: 0,
+                            pointHoverRadius: 0,
+                            pointBackgroundColor: file.color,
+                        });
+                        return;
+                    }
+
+                    // 转换数据点为Chart.js格式
+                    const chartData = dataPoints.map((point) => ({
+                        x: point.x,
+                        y: point.y,
+                    }));
+
+                    // 设置不同的点样式
+                    let pointRadius = 3;
+                    let pointHoverRadius = 6;
+
+                    if (currentMode === "gop" && dataPoints.length > 0) {
+                        // 对于GOP模式，我们可以区分起始点和结束点
+                        pointRadius = dataPoints.map((point) =>
+                            point.type === "start" ? 4 : 3,
+                        );
+                        pointHoverRadius = dataPoints.map((point) =>
+                            point.type === "start" ? 8 : 6,
+                        );
+                    }
+
+                    datasets.push({
+                        label: file.name,
+                        data: chartData,
+                        borderColor: file.color,
+                        backgroundColor: `${file.color}20`,
+                        borderWidth: 2,
+                        fill: false,
+                        tension: 0, // GOP模式使用直线连接
+                        pointRadius: pointRadius,
+                        pointHoverRadius: pointHoverRadius,
+                        pointBackgroundColor: file.color,
+                        pointBorderColor: file.color,
+                        showLine: true,
+                        stepped: false,
+                    });
+                });
+
+                // 创建或更新图表
+                const ctx = rateChart.getContext("2d");
+
+                if (chart) {
+                    chart.data.datasets = datasets;
+
+                    // 更新X轴配置
+                    chart.options.scales.x.type = "linear";
+                    chart.options.scales.x.title.text = "时间 (秒)";
+
+                    // 更新Y轴范围
+                    if (yAxisMin !== null || yAxisMax !== null) {
+                        chart.options.scales.y.min = yAxisMin;
+                        chart.options.scales.y.max = yAxisMax;
+                    } else {
+                        chart.options.scales.y.min = undefined;
+                        chart.options.scales.y.max = undefined;
+                    }
+
+                    chart.update();
+                } else {
+                    chart = new Chart(ctx, {
+                        type: "line",
+                        data: {
+                            datasets: datasets,
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            interaction: {
+                                mode: "index",
+                                intersect: false,
+                            },
+                            plugins: {
+                                legend: {
+                                    display: false,
+                                },
+                                tooltip: {
+                                    mode: "index",
+                                    intersect: false,
+                                    callbacks: {
+                                        title: function (tooltipItems) {
+                                            // 显示当前时间
+                                            const time =
+                                                tooltipItems[0].parsed.x;
+                                            return `${time.toFixed(2)}秒`;
+                                        },
+                                        label: function (context) {
+                                            const bitrate = context.parsed.y;
+                                            if (bitrate === null)
+                                                return `${context.dataset.label}: 无数据`;
+
+                                            const kbps = bitrate / 1000;
+                                            const mbps = bitrate / 1000000;
+
+                                            if (mbps >= 1) {
+                                                return `${context.dataset.label}: ${mbps.toFixed(2)} Mbps`;
+                                            } else {
+                                                return `${context.dataset.label}: ${kbps.toFixed(0)} Kbps`;
+                                            }
+                                        },
+                                        afterLabel: function (context) {
+                                            // 对于GOP模式，显示GOP信息
+                                            if (currentMode === "gop") {
+                                                const dataPoints =
+                                                    getDisplayDataPoints(
+                                                        uploadedFiles[
+                                                            context.datasetIndex
+                                                        ].data,
+                                                    );
+                                                const point =
+                                                    dataPoints[
+                                                        context.dataIndex
+                                                    ];
+                                                if (
+                                                    point &&
+                                                    point.gopIndex !== undefined
+                                                ) {
+                                                    return `GOP ${point.gopIndex + 1}${point.type === "start" ? " 起始" : " 结束"}`;
+                                                }
+                                            }
+                                            return "";
+                                        },
+                                    },
+                                },
+                            },
+                            scales: {
+                                y: {
+                                    beginAtZero: true,
+                                    min: yAxisMin,
+                                    max: yAxisMax,
+                                    title: {
+                                        display: true,
+                                        text: "码率 (bps)",
+                                        font: {
+                                            size: 14,
+                                            weight: "bold",
+                                        },
+                                    },
+                                    ticks: {
+                                        callback: function (value) {
+                                            if (value >= 1000000) {
+                                                return (
+                                                    (value / 1000000).toFixed(
+                                                        1,
+                                                    ) + " Mbps"
+                                                );
+                                            } else if (value >= 1000) {
+                                                return (
+                                                    (value / 1000).toFixed(0) +
+                                                    " Kbps"
+                                                );
+                                            }
+                                            return value;
+                                        },
+                                    },
+                                },
+                                x: {
+                                    type: "linear",
+                                    title: {
+                                        display: true,
+                                        text: "时间 (秒)",
+                                        font: {
+                                            size: 14,
+                                            weight: "bold",
+                                        },
+                                    },
+                                    ticks: {
+                                        callback: function (value) {
+                                            return value.toFixed(1) + "秒";
+                                        },
+                                    },
+                                },
+                            },
+                        },
+                    });
+                }
+            }
+
+            // 更新统计信息
+            function updateStats() {
+                if (uploadedFiles.length === 0) {
+                    statsPanel.innerHTML = "";
+                    return;
+                }
+
+                let statsHTML = "";
+
+                uploadedFiles.forEach((file, index) => {
+                    const frameData = file.data.frameData;
+                    const totalFrames = frameData.length;
+                    const duration = frameData[totalFrames - 1].ptsTime;
+                    const gopCount = file.data.gopGroups.length;
+
+                    // 计算全局平均码率
+                    const totalBytes = frameData.reduce(
+                        (sum, frame) => sum + frame.pktSize,
+                        0,
+                    );
+                    const globalAvgBitrate =
+                        duration > 0 ? (totalBytes * 8) / duration : 0;
+
+                    // 计算选定范围内的平均码率
+                    const rangeAvgBitrate = calculateAverageBitrateInRange(
+                        file.data,
+                    );
+
+                    // 统计帧类型
+                    const iFrames = frameData.filter(
+                        (frame) => frame.pictType === "I",
+                    ).length;
+                    const pFrames = frameData.filter(
+                        (frame) => frame.pictType === "P",
+                    ).length;
+                    const bFrames = frameData.filter(
+                        (frame) => frame.pictType === "B",
+                    ).length;
+
+                    // 获取当前显示的时间范围
+                    let displayStart = xAxisStart !== null ? xAxisStart : 0;
+                    let displayEnd = xAxisEnd !== null ? xAxisEnd : duration;
+
+                    if (currentMode === "second") {
+                        displayStart = Math.floor(displayStart);
+                        displayEnd = Math.ceil(displayEnd);
+                    }
+
+                    statsHTML += `
+                    <div class="stat-card" style="border-left-color: ${file.color};">
+                        <div class="stat-legend">
+                            <div class="legend-color" style="background-color: ${file.color};"></div>
+                            <div class="stat-title">${file.name}</div>
+                        </div>
+                        <div style="font-size: 1.8rem; font-weight: bold; color: #2c3e50; line-height: 1.2;">
+                            ${(rangeAvgBitrate / 1000000).toFixed(2)}<span style="font-size: 0.8rem; color: #7f8c8d; font-weight: normal; margin-left: 2px;"> Mbps</span>
+                        </div>
+                        <div style="margin-top: 8px;">
+                            <span style="font-size: 1rem; font-weight: bold; color: #2c3e50;">
+                                ${displayStart.toFixed(1)}
+                            </span> - <span style="font-size: 1rem; font-weight: bold; color: #2c3e50;">
+                                ${displayEnd.toFixed(1)}
+                            </span> <span style="font-size: 0.8rem; color: #7f8c8d;">${currentMode === "gop" ? "秒" : "秒"}的平均码率</span>
+                        </div>
+                        <div style="margin-top: 5px;">
+                            <span style="font-size: 1rem; font-weight: bold; color: #2c3e50;">${(globalAvgBitrate / 1000000).toFixed(2)}</span><span style="font-size: 0.8rem; color: #7f8c8d;"> Mbps | ${duration.toFixed(2)} 秒</span>
+                        </div>
+                        <div style="margin-top: 5px; font-size: 0.8rem; color: #7f8c8d;">
+                            ${totalFrames} 帧 | ${gopCount} GOP | I:${iFrames} P:${pFrames} B:${bFrames}
+                        </div>
+                    </div>
+                    `;
+                });
+
+                statsPanel.innerHTML = statsHTML;
+            }
+
+            // 初始化：添加上传的示例数据
+            document.addEventListener("DOMContentLoaded", function () {
+                // 添加示例数据
+                try {
+                    const exampleData = {
+                        frames: [
+                            {
+                                key_frame: 1,
+                                pts_time: "0.000000",
+                                pkt_size: "7961",
+                                pict_type: "I",
+                            },
+                            {
+                                key_frame: 0,
+                                pts_time: "0.042000",
+                                pkt_size: "507",
+                                pict_type: "B",
+                            },
+                            {
+                                key_frame: 0,
+                                pts_time: "0.083000",
+                                pkt_size: "572",
+                                pict_type: "B",
+                            },
+                            {
+                                key_frame: 0,
+                                pts_time: "0.125000",
+                                pkt_size: "548",
+                                pict_type: "B",
+                            },
+                            {
+                                key_frame: 0,
+                                pts_time: "0.167000",
+                                pkt_size: "718",
+                                pict_type: "B",
+                            },
+                            {
+                                key_frame: 0,
+                                pts_time: "0.209000",
+                                pkt_size: "547",
+                                pict_type: "B",
+                            },
+                            {
+                                key_frame: 0,
+                                pts_time: "0.250000",
+                                pkt_size: "544",
+                                pict_type: "B",
+                            },
+                            {
+                                key_frame: 0,
+                                pts_time: "0.292000",
+                                pkt_size: "533",
+                                pict_type: "B",
+                            },
+                            {
+                                key_frame: 0,
+                                pts_time: "0.334000",
+                                pkt_size: "1051",
+                                pict_type: "P",
+                            },
+                            {
+                                key_frame: 0,
+                                pts_time: "0.375000",
+                                pkt_size: "514",
+                                pict_type: "B",
+                            },
+                            {
+                                key_frame: 0,
+                                pts_time: "0.417000",
+                                pkt_size: "502",
+                                pict_type: "B",
+                            },
+                            {
+                                key_frame: 0,
+                                pts_time: "0.459000",
+                                pkt_size: "665",
+                                pict_type: "P",
+                            },
+                            {
+                                key_frame: 0,
+                                pts_time: "0.500000",
+                                pkt_size: "408",
+                                pict_type: "B",
+                            },
+                            {
+                                key_frame: 0,
+                                pts_time: "0.542000",
+                                pkt_size: "398",
+                                pict_type: "B",
+                            },
+                            {
+                                key_frame: 0,
+                                pts_time: "0.584000",
+                                pkt_size: "396",
+                                pict_type: "B",
+                            },
+                            {
+                                key_frame: 0,
+                                pts_time: "0.626000",
+                                pkt_size: "441",
+                                pict_type: "B",
+                            },
+                            {
+                                key_frame: 0,
+                                pts_time: "0.667000",
+                                pkt_size: "418",
+                                pict_type: "B",
+                            },
+                            {
+                                key_frame: 0,
+                                pts_time: "0.709000",
+                                pkt_size: "435",
+                                pict_type: "B",
+                            },
+                            {
+                                key_frame: 0,
+                                pts_time: "0.751000",
+                                pkt_size: "445",
+                                pict_type: "B",
+                            },
+                            {
+                                key_frame: 0,
+                                pts_time: "0.792000",
+                                pkt_size: "439",
+                                pict_type: "B",
+                            },
+                            {
+                                key_frame: 0,
+                                pts_time: "0.834000",
+                                pkt_size: "536",
+                                pict_type: "P",
+                            },
+                            {
+                                key_frame: 0,
+                                pts_time: "0.876000",
+                                pkt_size: "576",
+                                pict_type: "B",
+                            },
+                            {
+                                key_frame: 0,
+                                pts_time: "0.918000",
+                                pkt_size: "499",
+                                pict_type: "B",
+                            },
+                            {
+                                key_frame: 0,
+                                pts_time: "0.959000",
+                                pkt_size: "686",
+                                pict_type: "B",
+                            },
+                            {
+                                key_frame: 0,
+                                pts_time: "1.001000",
+                                pkt_size: "233",
+                                pict_type: "B",
+                            },
+                            {
+                                key_frame: 1,
+                                pts_time: "1.084000",
+                                pkt_size: "10300",
+                                pict_type: "I",
+                            },
+                        ],
+                    };
+
+                    const colorIndex =
+                        uploadedFiles.length % CHART_COLORS.length;
+                    const color = CHART_COLORS[colorIndex];
+                    const parsedData = parseFileData(
+                        exampleData,
+                        "示例视频1",
+                        color,
+                    );
+
+                    uploadedFiles.push({
+                        name: "示例视频1",
+                        fullName: "示例视频1.json",
+                        color: color,
+                        data: parsedData,
+                    });
+
+                    // 更新UI
+                    updateFileList();
+                    updateChart();
+                    updateStats();
+                } catch (error) {
+                    console.error("加载示例数据时出错:", error);
+                }
+            });
+        </script>
+    </body>
+</html>
